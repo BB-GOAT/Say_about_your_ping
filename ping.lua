@@ -58,41 +58,6 @@ local function SayPing(ping, netscore, performance, packetloss, whisper) -- Ping
     end
 end
 
-local function LoadAndSetWidgetPosition(widget, identifier)
-    local data = {}
-
-    -- 从文件中加载数据
-    TheSim:GetPersistentString("Say_about_your_ping.json", function(load_success, str)
-        if load_success and string.len(str) > 0 then
-            data = json.decode(str) or {}
-        else
-            print("[说说你的Ping] 未成功读取到数据记录文件，恢复Ping小部件至默认位置")
-        end
-
-        -- 获取特定控件的位置信息
-        local widget_data = data[identifier]
-        if widget_data then
-            widget:SetPosition(widget_data.x, widget_data.y)
-        end
-    end)
-end
-
-local function SaveData(identifier, data)
-    local save_data = LoadAndSetWidgetPosition() or {}
-    save_data[identifier] = data
-    -- 保存数据到本地文件
-    TheSim:SetPersistentString("Say_about_your_ping.json", json.encode(save_data))
-end
-
-local function SaveWidgetPosition(widget, identifier)
-    if not widget then return end
-
-    local pos = widget:GetPosition()
-    -- 将位置保存到文件中
-    SaveData(identifier, { x = pos.x, y = pos.y })
-end
-
-
 local Ping = Class(Widget, function(self, owner)
     Widget._ctor(self, "Ping")
     self.root = self:AddChild(Widget("root"))
@@ -111,20 +76,6 @@ local Ping = Class(Widget, function(self, owner)
     self.need_update = true -- 需要更新显示数据
 
     self:StartUpdating()
-
-    self.ping.OnMouseButton = function(_self, button, down, x, y)
-        if button == MOUSEBUTTON_RIGHT and down then    --鼠标右键按下
-            _self:BBGoat_FollowMouse()     --开启控件的鼠标跟随
-        elseif button == MOUSEBUTTON_RIGHT then            --鼠标右键抬起
-            _self:StopFollowMouse()        --停止控件的跟随
-            SaveWidgetPosition(_self, "Position")
-        end
-    end
-
-    -- 初始化小部件位置
-    if GetModConfigData("remember", modname, true) then
-        LoadAndSetWidgetPosition(self.ping, "Position")
-    end
 
     self.ping:SetOnClick(function()
         if not self.cd then
@@ -185,6 +136,7 @@ function Ping:OnUpdate(dt)
     end
 
     if self.need_update then
+        local old_text = self.ping:GetText()
         self.lastPingVal = pingVal
         self.lastpacketloss = packetloss
         self.need_update = false
@@ -234,6 +186,9 @@ function Ping:OnUpdate(dt)
                     self.ping:SetTextColour(COLOUR.RED) -- 红色
                 end
             end
+        end
+        if self.ping:GetText() ~= old_text then
+            self.dragbinding:ClampPosition() -- 文字行数或宽度变化后重新限制边界
         end
     end
 end
